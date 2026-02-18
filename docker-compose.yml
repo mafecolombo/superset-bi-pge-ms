@@ -1,0 +1,49 @@
+services:
+
+  superset-postgres:
+    image: postgres:15
+    container_name: superset-postgres
+    environment:
+      POSTGRES_DB: superset
+      POSTGRES_USER: superset
+      POSTGRES_PASSWORD: superset
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./volumes/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+
+  superset:
+    image: apache/superset:3.0.0
+    container_name: superset
+
+    depends_on:
+      - superset-postgres
+
+    ports:
+      - "8090:8088"
+
+    environment:
+      SUPERSET_SECRET_KEY: this_is_a_secret_key_change_me
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://superset:superset@superset-postgres:5432/superset
+
+    volumes:
+      - ./superset_config.py:/app/pythonpath/superset_config.py
+
+    command: >
+      /bin/bash -c "
+      pip install --no-cache-dir 'apache-superset[athena]' boto3 &&
+      superset db upgrade &&
+      superset fab create-admin \
+        --username admin \
+        --firstname Admin \
+        --lastname User \
+        --email admin@email.com \
+        --password admin || true &&
+      superset init &&
+      superset run -h 0.0.0.0 -p 8088
+      "
+
+    restart: unless-stopped

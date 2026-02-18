@@ -1,0 +1,5 @@
+.env
+volumes/
+superset_home/
+*.pyc
+__pycache__/
