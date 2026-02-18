@@ -1,98 +1,117 @@
-# Superset BI — PGE MS
+# BI Portal — PGE-MS
 
-Apache Superset configured to connect to AWS Athena (Lakehouse PGE MS).
+BI platform for the Procuradoria-Geral do Estado de Mato Grosso do Sul, built on top of Apache Superset and AWS Athena.
+
+## What's in this repo
+
+| Component | Description |
+|---|---|
+| **Portal** (`app/`) | React web application — the user-facing BI portal with custom navigation and branding |
+| **Superset** | Apache Superset — BI backend for building charts, dashboards, and running SQL queries |
+| **Athena** | AWS Athena — data source connected to the Lakehouse PGE-MS on S3 |
+| **Postgres** | Internal metadata database used by Superset |
+
+### How it works
+
+```
+User → Portal (localhost:5173)
+         │
+         │  Superset Embedded SDK (iframe)
+         ▼
+       Superset (localhost:8090)
+         │
+         │  SQLAlchemy + pyathena
+         ▼
+       AWS Athena → S3 Lakehouse (lakehouse-pge-ms-{env})
+```
+
+The portal embeds Superset dashboards inside a custom shell (sidebar, navigation, branding). Charts and data stay in Superset — the portal only provides the UX layer.
+
+---
 
 ## Requirements
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose
-- AWS credentials with Athena and S3 permissions
+- AWS credentials (IAM user or role) with Athena and S3 permissions
 - Apple Silicon (M1/M2/M3): Docker Desktop with Rosetta 2 enabled
+
+---
 
 ## Setup
 
 ### 1. Configure environment variables
 
 ```bash
+# Superset + AWS credentials
 cp .env.example .env
+
+# Portal dashboard UUIDs (fill in after creating dashboards in Superset)
+cp app/.env.example app/.env
 ```
 
-Edit `.env` with your credentials:
+Edit `.env` with your real values:
 
 ```env
-# AWS credentials
 AWS_ACCESS_KEY_ID=AKIA...
 AWS_SECRET_ACCESS_KEY=your_secret_access_key
 AWS_DEFAULT_REGION=sa-east-1
-
-# Change the secret key to a strong random string
-SUPERSET_SECRET_KEY=change_me_to_something_secret
+SUPERSET_SECRET_KEY=change_me_to_a_random_string
 ```
 
-### 2. Start the services
+### 2. Start all services
 
 ```bash
 docker compose up -d
 ```
 
-On first startup, the Superset container will automatically:
-1. Install the Athena driver (`pyathena`) and `boto3`
-2. Initialize the metadata database
-3. Create the admin user (`admin` / `admin`)
-4. Start the web server
+On first startup (~5 min), Superset will automatically install the Athena driver, initialize the database, and create the admin user.
 
-> First startup takes a few minutes. Monitor progress with:
-> ```bash
-> docker compose logs -f superset
-> ```
+Monitor progress:
 
-### 3. Access Superset
+```bash
+docker compose logs -f superset   # wait for "Running on http://..."
+docker compose logs -f portal     # wait for "VITE ready in..."
+```
 
-Open [http://localhost:8090](http://localhost:8090) and log in with:
+### 3. Access the apps
 
-- **Username:** `admin`
-- **Password:** `admin`
+| App | URL | Credentials |
+|---|---|---|
+| **Portal** | http://localhost:5173 | — |
+| **Superset** | http://localhost:8090 | `admin` / `admin` |
 
 ---
 
-## Connecting to Athena
+## Connecting Superset to Athena
 
-Go to **Settings → Database Connections → + Database → Amazon Athena**.
+In Superset: **Settings → Database Connections → + Database → Amazon Athena**
 
 Use the connection string for your target environment:
 
-### Development (`dev`)
-
-```
-awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_dev_gold?s3_staging_dir=s3://lakehouse-pge-ms-dev-athena-results/&work_group=lakehouse-pge-ms-dev
-```
-
-### Test (`test`)
-
-```
-awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_test_gold?s3_staging_dir=s3://lakehouse-pge-ms-test-athena-results/&work_group=lakehouse-pge-ms-test
-```
-
-### Production (`prod`)
-
-```
-awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_prod_gold?s3_staging_dir=s3://lakehouse-pge-ms-prod-athena-results/&work_group=lakehouse-pge-ms-prod
-```
-
-> No credentials are needed in the URL — they are injected automatically from the `.env` file via the container environment.
-
-### Connection string pattern
-
-| Parameter | Pattern |
+| Environment | Connection string |
 |---|---|
-| Database/schema | `lakehouse_pge_ms_{ENV}_gold` |
-| S3 staging dir | `s3://lakehouse-pge-ms-{ENV}-athena-results/` |
-| Workgroup | `lakehouse-pge-ms-{ENV}` |
+| **dev** | `awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_dev_gold?s3_staging_dir=s3://lakehouse-pge-ms-dev-athena-results/&work_group=lakehouse-pge-ms-dev` |
+| **test** | `awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_test_gold?s3_staging_dir=s3://lakehouse-pge-ms-test-athena-results/&work_group=lakehouse-pge-ms-test` |
+| **prod** | `awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_prod_gold?s3_staging_dir=s3://lakehouse-pge-ms-prod-athena-results/&work_group=lakehouse-pge-ms-prod` |
+
+> AWS credentials are injected automatically from `.env` — no credentials needed in the URL.
+
+---
+
+## Embedding a dashboard in the portal
+
+1. In Superset, build and **publish** a dashboard (toggle from Draft → Published)
+2. Open the dashboard → **⋮ → Embed dashboard → Enable embedding** → copy the UUID
+3. Add the UUID to `app/.env`:
+   ```env
+   VITE_DASHBOARD_OVERVIEW_ID=paste-uuid-here
+   ```
+4. Restart the portal: `docker compose restart portal`
+5. Open http://localhost:5173 — the dashboard appears embedded in the portal
 
 ---
 
 ## Required AWS IAM Permissions
-
-The AWS credentials in `.env` must have the following permissions:
 
 ```json
 {
@@ -144,32 +163,38 @@ Alternatively, attach the AWS managed policy **`AmazonAthenaFullAccess`**.
 
 ---
 
-## Useful Commands
-
-| Command | Description |
-|---|---|
-| `docker compose up -d` | Start services in background |
-| `docker compose down` | Stop services |
-| `docker compose down -v` | Stop and wipe all data (clean slate) |
-| `docker compose logs -f superset` | Follow Superset logs |
-| `docker compose ps` | Check service status |
-
-### Reset the admin password
-
-```bash
-docker exec -it superset superset fab reset-password --username admin --password admin
-```
-
----
-
-## Project Structure
+## Project structure
 
 ```
 .
-├── docker-compose.yml      # Service definitions (Postgres + Superset)
-├── superset_config.py      # Superset configuration (timeouts, feature flags)
-├── .env.example            # Environment variable template
-├── .env                    # Your local secrets (not committed)
-└── volumes/
-    └── postgres/           # Postgres data (auto-created, not committed)
+├── docker-compose.yml       # All three services: postgres, superset, portal
+├── superset_config.py       # Superset config: embedded mode, CSRF, CORS, Athena timeouts
+├── .env.example             # Template for Superset + AWS secrets
+│
+├── app/                     # Portal (React + Node token server)
+│   ├── server/index.ts      # Express server: generates Superset guest tokens
+│   ├── src/                 # React application source
+│   └── .env.example         # Template for dashboard UUIDs
+│
+└── volumes/postgres/        # Postgres data (auto-created, not committed)
+```
+
+For a detailed guide on developing and extending the portal, see [DEVELOPMENT.md](./DEVELOPMENT.md).
+
+---
+
+## Useful commands
+
+```bash
+docker compose up -d                   # Start all services
+docker compose down                    # Stop all services
+docker compose down -v                 # Stop and wipe all data (clean slate)
+docker compose restart superset        # Apply superset_config.py changes
+docker compose restart portal          # Apply app/.env or code changes
+docker compose logs -f superset        # Follow Superset logs
+docker compose logs -f portal          # Follow portal logs
+docker compose ps                      # Check service status
+
+# Reset Superset admin password
+docker exec -it superset superset fab reset-password --username admin --password admin
 ```

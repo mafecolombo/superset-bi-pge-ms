@@ -54,3 +54,32 @@ services:
         superset run -h 0.0.0.0 -p 8088
 
     restart: unless-stopped
+
+
+  portal:
+    image: node:22-alpine
+    container_name: portal
+    working_dir: /app
+
+    depends_on:
+      - superset
+
+    ports:
+      - "5173:5173"  # Vite dev server (UI)
+      - "3001:3001"  # Token server (API)
+
+    environment:
+      # Container-to-container URL (Docker network)
+      SUPERSET_INTERNAL_URL: http://superset:8088
+      SUPERSET_ADMIN_USERNAME: admin
+      SUPERSET_ADMIN_PASSWORD: admin
+      SERVER_PORT: 3001
+
+    volumes:
+      - ./app:/app
+      # Prevent the host node_modules from overriding the container's
+      - /app/node_modules
+
+    command: sh -c "npm install && npm run dev"
+
+    restart: unless-stopped
