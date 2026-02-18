@@ -1,18 +1,15 @@
 import os
 
-# Configurações de Banco de Dados Interno
+# Internal metadata database
 SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI")
 SECRET_KEY = os.getenv("SUPERSET_SECRET_KEY")
 
-# Habilita funções extras (como variáveis no SQL)
+# Enable Jinja2 templating in SQL Lab (e.g. {{ filter_values() }})
 FEATURE_FLAGS = {
     "ENABLE_TEMPLATE_PROCESSING": True,
 }
 
-# Timeouts estendidos para o Athena (fundamental!)
+# Extended timeouts for Athena (queries can be slow)
 SUPERSET_WEBSERVER_TIMEOUT = 300
 SQLLAB_TIMEOUT = 300
 SUPERSET_DASHBOARD_PERIODICAL_REFRESH_LIMIT = 0
-
-# Isso ajuda o Superset a encontrar os drivers instalados via pip
-ADDITIONAL_MODULE_NAMES = ["pyathena"]
