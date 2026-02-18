@@ -16,34 +16,41 @@ services:
 
   superset:
     image: apache/superset:3.0.0
+    platform: linux/amd64
     container_name: superset
 
     depends_on:
       - superset-postgres
 
     ports:
-      - "8090:8088"
+      - "${SUPERSET_PORT:-8090}:8088"
+
+    env_file: .env
 
     environment:
-      SUPERSET_SECRET_KEY: this_is_a_secret_key_change_me
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
       SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
       SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://superset:superset@superset-postgres:5432/superset
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION}
 
     volumes:
       - ./superset_config.py:/app/pythonpath/superset_config.py
 
-    command: >
-      /bin/bash -c "
-      pip install --no-cache-dir 'apache-superset[athena]' boto3 &&
-      superset db upgrade &&
-      superset fab create-admin \
-        --username admin \
-        --firstname Admin \
-        --lastname User \
-        --email admin@email.com \
-        --password admin || true &&
-      superset init &&
-      superset run -h 0.0.0.0 -p 8088
-      "
+    command:
+      - /bin/bash
+      - -c
+      - |
+        pip install --no-cache-dir 'apache-superset[athena]' boto3 &&
+        superset db upgrade &&
+        superset fab create-admin \
+          --username admin \
+          --firstname Admin \
+          --lastname User \
+          --email admin@email.com \
+          --password admin || true &&
+        superset init &&
+        superset run -h 0.0.0.0 -p 8088
 
     restart: unless-stopped
