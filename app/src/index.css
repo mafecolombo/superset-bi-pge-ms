@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand colors — same palette as the reference BI app */
+  --color-primary: #1B3A5C;
+  --color-primary-light: #2A5A8C;
+  --color-primary-dark: #0F2440;
+  --color-secondary: #2E7D32;
+  --color-accent: #D4A843;
+  --color-background: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-danger: #C62828;
+}
+
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--color-background);
+}
+
+/* Force the iframe injected by @superset-ui/embedded-sdk to fill its container */
+.superset-mount iframe {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+}
