@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import AppShell from './components/layout/AppShell'
 import DashboardPage from './pages/DashboardPage'
+import CustomChartsPage from './pages/CustomChartsPage'
 
 // Dashboard IDs come from environment variables.
 // Set them in app/.env after creating dashboards in Superset.
@@ -71,6 +72,7 @@ export default function App() {
               />
             }
           />
+          <Route path="/graficos" element={<CustomChartsPage />} />
         </Routes>
       </AppShell>
     </BrowserRouter>

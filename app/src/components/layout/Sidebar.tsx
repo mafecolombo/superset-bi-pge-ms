@@ -6,16 +6,18 @@ import {
   Scale,
   DollarSign,
   Search,
+  BarChart2,
 } from 'lucide-react'
 import { useSidebar } from './AppShell'
 
 const navItems = [
-  { path: '/',          label: 'Visão Geral',    icon: LayoutDashboard },
-  { path: '/producao',  label: 'Produção',        icon: FileText },
-  { path: '/pendencias',label: 'Pendências',      icon: Clock },
-  { path: '/processos', label: 'Processos Novos', icon: Scale },
-  { path: '/valores',   label: 'Valor da Causa',  icon: DollarSign },
-  { path: '/explorar',  label: 'Explorar Dados',  icon: Search },
+  { path: '/',          label: 'Visão Geral',       icon: LayoutDashboard },
+  { path: '/producao',  label: 'Produção',           icon: FileText },
+  { path: '/pendencias',label: 'Pendências',         icon: Clock },
+  { path: '/processos', label: 'Processos Novos',    icon: Scale },
+  { path: '/valores',   label: 'Valor da Causa',     icon: DollarSign },
+  { path: '/explorar',  label: 'Explorar Dados',     icon: Search },
+  { path: '/graficos',  label: 'Gráficos Customiz.', icon: BarChart2 },
 ]
 
 export default function Sidebar() {

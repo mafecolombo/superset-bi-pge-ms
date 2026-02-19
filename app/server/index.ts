@@ -76,6 +76,74 @@ app.post('/api/guest-token', async (req, res) => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// Saved-query data endpoint
+// 1. Fetches the saved query metadata (SQL + database) from Superset
+// 2. Executes the SQL via /api/v1/sqllab/execute/
+// 3. Returns { columns, data } to the React app
+// ---------------------------------------------------------------------------
+app.post('/api/query-data', async (req, res) => {
+  const { savedQueryId } = req.body as { savedQueryId: number }
+
+  if (!savedQueryId) {
+    res.status(400).json({ error: 'savedQueryId is required' })
+    return
+  }
+
+  try {
+    const accessToken = await getSupersetAccessToken()
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    }
+
+    // Step 1 — fetch saved query metadata
+    const queryRes = await fetch(`${SUPERSET_URL}/api/v1/saved_query/${savedQueryId}`, { headers })
+    if (!queryRes.ok) {
+      const text = await queryRes.text()
+      throw new Error(`Failed to fetch saved query (${queryRes.status}): ${text}`)
+    }
+    const { result } = (await queryRes.json()) as {
+      result: { sql: string; schema: string; database: { id: number } }
+    }
+
+    // Step 2 — execute the SQL
+    const execRes = await fetch(`${SUPERSET_URL}/api/v1/sqllab/execute/`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        database_id: result.database.id,
+        sql: result.sql,
+        schema: result.schema || '',
+        queryLimit: 10000,
+        runAsync: false,
+        select_as_cta: false,
+      }),
+    })
+    if (!execRes.ok) {
+      const text = await execRes.text()
+      throw new Error(`SQL execution failed (${execRes.status}): ${text}`)
+    }
+
+    const execData = (await execRes.json()) as {
+      data: Record<string, unknown>[]
+      columns: { name: string; type: string }[]
+      status: string
+      error?: string
+    }
+
+    if (execData.status === 'failed' || execData.error) {
+      throw new Error(execData.error ?? 'Query execution failed')
+    }
+
+    res.json({ columns: execData.columns, data: execData.data })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[query-data] Error:', message)
+    res.status(500).json({ error: message })
+  }
+})
+
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' })
 })

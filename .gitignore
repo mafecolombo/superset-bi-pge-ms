@@ -3,3 +3,5 @@ volumes/
 superset_home/
 *.pyc
 __pycache__/
+
+app/node_modules/
