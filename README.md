@@ -1,6 +1,6 @@
 # BI Portal — PGE-MS
 
-BI platform for the Procuradoria-Geral do Estado de Mato Grosso do Sul, built on top of Apache Superset and AWS Athena.
+BI platform for the Procuradoria-Geral do Estado de Mato Grosso do Sul, built on top of Apache Superset and ClickHouse.
 
 ## What's in this repo
 
@@ -8,7 +8,7 @@ BI platform for the Procuradoria-Geral do Estado de Mato Grosso do Sul, built on
 |---|---|
 | **Portal** (`app/`) | React web application — the user-facing BI portal with custom navigation and branding |
 | **Superset** | Apache Superset — BI backend for building charts, dashboards, and running SQL queries |
-| **Athena** | AWS Athena — data source connected to the Lakehouse PGE-MS on S3 |
+| **ClickHouse** | ClickHouse — primary data source (database `gold`) |
 | **Postgres** | Internal metadata database used by Superset |
 
 ### How it works
@@ -20,9 +20,9 @@ User → Portal (localhost:5173)
          ▼
        Superset (localhost:8090)
          │
-         │  SQLAlchemy + pyathena
+         │  SQLAlchemy + clickhouse-connect
          ▼
-       AWS Athena → S3 Lakehouse (lakehouse-pge-ms-{env})
+       ClickHouse (port 8123, database: gold)
 ```
 
 The portal embeds Superset dashboards inside a custom shell (sidebar, navigation, branding). Charts and data stay in Superset — the portal only provides the UX layer.
@@ -52,10 +52,12 @@ cp app/.env.example app/.env
 Edit `.env` with your real values:
 
 ```env
-AWS_ACCESS_KEY_ID=AKIA...
-AWS_SECRET_ACCESS_KEY=your_secret_access_key
-AWS_DEFAULT_REGION=sa-east-1
 SUPERSET_SECRET_KEY=change_me_to_a_random_string
+CLICKHOUSE_HOST=localhost
+CLICKHOUSE_PORT=8123
+CLICKHOUSE_USER=default
+CLICKHOUSE_PASSWORD=
+CLICKHOUSE_DATABASE=gold
 ```
 
 ### 2. Start all services
@@ -64,7 +66,7 @@ SUPERSET_SECRET_KEY=change_me_to_a_random_string
 docker compose up -d
 ```
 
-On first startup (~5 min), Superset will automatically install the Athena driver, initialize the database, and create the admin user.
+On first startup (~5 min), Superset will automatically install the ClickHouse driver (`clickhouse-connect`), initialize the database, and create the admin user.
 
 Monitor progress:
 
@@ -82,19 +84,25 @@ docker compose logs -f portal     # wait for "VITE ready in..."
 
 ---
 
-## Connecting Superset to Athena
+## Connecting Superset to ClickHouse
 
-In Superset: **Settings → Database Connections → + Database → Amazon Athena**
+In Superset: **Settings → Database Connections → + Database → ClickHouse Connect (Superset)**
 
-Use the connection string for your target environment:
+Use the following connection string:
 
-| Environment | Connection string |
+```
+clickhousedb://default@host.docker.internal:8123/gold
+```
+
+| Parameter | Value |
 |---|---|
-| **dev** | `awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_dev_gold?s3_staging_dir=s3://lakehouse-pge-ms-dev-athena-results/&work_group=lakehouse-pge-ms-dev` |
-| **test** | `awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_test_gold?s3_staging_dir=s3://lakehouse-pge-ms-test-athena-results/&work_group=lakehouse-pge-ms-test` |
-| **prod** | `awsathena+rest://@athena.sa-east-1.amazonaws.com/lakehouse_pge_ms_prod_gold?s3_staging_dir=s3://lakehouse-pge-ms-prod-athena-results/&work_group=lakehouse-pge-ms-prod` |
+| **Driver** | `clickhouse-connect==0.6.23` (installed automatically on startup) |
+| **Dialect** | `clickhousedb` (not `clickhouse`) |
+| **Host** | `host.docker.internal` — required when ClickHouse runs on the host machine and Superset inside Docker |
+| **Port** | `8123` (HTTP interface) |
+| **Database** | `gold` |
 
-> AWS credentials are injected automatically from `.env` — no credentials needed in the URL.
+> If ClickHouse requires a password, use: `clickhousedb://user:password@host.docker.internal:8123/gold`
 
 ---
 
@@ -111,65 +119,13 @@ Use the connection string for your target environment:
 
 ---
 
-## Required AWS IAM Permissions
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "athena:StartQueryExecution",
-        "athena:GetQueryExecution",
-        "athena:GetQueryResults",
-        "athena:StopQueryExecution",
-        "athena:GetWorkGroup",
-        "athena:ListWorkGroups"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "glue:GetDatabases",
-        "glue:GetDatabase",
-        "glue:GetTables",
-        "glue:GetTable",
-        "glue:GetPartitions"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "s3:GetBucketLocation",
-        "s3:GetObject",
-        "s3:ListBucket",
-        "s3:PutObject",
-        "s3:AbortMultipartUpload",
-        "s3:ListMultipartUploadParts"
-      ],
-      "Resource": [
-        "arn:aws:s3:::lakehouse-pge-ms-*-athena-results",
-        "arn:aws:s3:::lakehouse-pge-ms-*-athena-results/*"
-      ]
-    }
-  ]
-}
-```
-
-Alternatively, attach the AWS managed policy **`AmazonAthenaFullAccess`**.
-
----
-
 ## Project structure
 
 ```
 .
 ├── docker-compose.yml       # All three services: postgres, superset, portal
-├── superset_config.py       # Superset config: embedded mode, CSRF, CORS, Athena timeouts
-├── .env.example             # Template for Superset + AWS secrets
+├── superset_config.py       # Superset config: embedded mode, CSRF, CORS
+├── .env.example             # Template for Superset + ClickHouse config
 │
 ├── app/                     # Portal (React + Node token server)
 │   ├── server/index.ts      # Express server: generates Superset guest tokens

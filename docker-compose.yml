@@ -18,6 +18,7 @@ services:
     image: apache/superset:3.0.0
     platform: linux/amd64
     container_name: superset
+    user: root
 
     depends_on:
       - superset-postgres
@@ -31,9 +32,11 @@ services:
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
       SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
       SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://superset:superset@superset-postgres:5432/superset
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION}
+      CLICKHOUSE_HOST: ${CLICKHOUSE_HOST}
+      CLICKHOUSE_PORT: ${CLICKHOUSE_PORT}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE}
 
     volumes:
       - ./superset_config.py:/app/pythonpath/superset_config.py
@@ -42,7 +45,7 @@ services:
       - /bin/bash
       - -c
       - |
-        pip install --no-cache-dir 'apache-superset[athena]' boto3 &&
+        pip install --no-cache-dir clickhouse-connect==0.6.23 &&
         superset db upgrade &&
         superset fab create-admin \
           --username admin \

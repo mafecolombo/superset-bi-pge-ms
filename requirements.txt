@@ -5,4 +5,4 @@ sqlalchemy
 pandas
 requests
 python-dotenv
-pyathena
+clickhouse-connect==0.6.23
